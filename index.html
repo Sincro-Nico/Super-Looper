@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#1B1245"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
+<title>Super Looper</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff}
+body{background:linear-gradient(180deg,#1B1245 0%,#3A1C71 45%,#B8456B 82%,#F2875A 100%)}
+#app{height:100dvh;display:flex;flex-direction:column;align-items:center;padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
+h1{margin:6px 0 2px;font-size:22px;letter-spacing:.5px}
+#msg{min-height:38px;margin:0;text-align:center;font-size:14px;opacity:.85;max-width:320px}
+#stage{position:relative;flex:1;width:min(92vw,58vh);max-height:min(92vw,58vh);min-height:220px;margin:6px 0;align-self:center}
+#cv{position:absolute;inset:0;width:100%;height:100%}
+#big{position:absolute;left:19%;top:19%;width:62%;height:62%;border-radius:50%;border:0;color:#fff;font-weight:800;font-size:clamp(16px,5.2vw,22px);letter-spacing:.6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:radial-gradient(circle at 35% 30%,#ff8a7a,#ff4d5e 60%,#c92a4a);box-shadow:0 8px 30px rgba(0,0,0,.35),inset 0 2px 6px rgba(255,255,255,.35);transition:transform .06s,background .2s}
+#big:active{transform:scale(.96)}
+#big small{font-size:12px;font-weight:600;opacity:.9;letter-spacing:0}
+#big[data-st="1"]{background:radial-gradient(circle at 35% 30%,#ffe08a,#ffb020 60%,#d98a00);color:#2a1700}
+#big[data-st="2"]{background:radial-gradient(circle at 35% 30%,#8ff0c8,#1fcf9a 60%,#0b9b72);color:#032a1f}
+#big[data-st="3"]{background:radial-gradient(circle at 35% 30%,#ff8a7a,#ff2d45 60%,#b8112f);animation:pul .8s ease-in-out infinite}
+@keyframes pul{50%{box-shadow:0 0 0 14px rgba(255,60,80,.25),0 8px 30px rgba(0,0,0,.35)}}
+#layers{display:flex;gap:8px;min-height:34px;flex-wrap:wrap;justify-content:center;margin:2px 0 8px}
+.ly{width:34px;height:34px;border-radius:50%;border:0;font-weight:800;color:#1b1245;font-size:14px}
+.ly.m{opacity:.3}
+#bar{display:flex;gap:10px;width:100%;max-width:380px;justify-content:center;margin-bottom:4px}
+#bar button{flex:1;border:0;border-radius:16px;padding:12px 4px;background:rgba(255,255,255,.14);color:#fff;font-size:13px;font-weight:700;backdrop-filter:blur(6px)}
+#bar button:active{background:rgba(255,255,255,.28)}
+#bar button:disabled{opacity:.35}
+#sheet{position:fixed;inset:0;background:#0E0828;display:none;flex-direction:column;padding:max(18px,env(safe-area-inset-top)) 20px 20px;overflow:auto;z-index:5}
+#sheet.on{display:flex}
+#sheet h2{margin:4px 0 14px}
+.card{background:rgba(255,255,255,.07);border-radius:16px;padding:14px;margin-bottom:12px;font-size:14px;line-height:1.4}
+.card b{display:block;margin-bottom:6px;font-size:15px}
+.card button{margin-top:8px;border:0;border-radius:12px;padding:11px 14px;background:#ff5d6c;color:#fff;font-weight:700;font-size:14px}
+input[type=range]{width:100%}
+#start{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;background:linear-gradient(180deg,#1B1245,#B8456B 90%,#F2875A)}
+#start button{margin-top:22px;border:0;border-radius:40px;padding:18px 40px;font-size:19px;font-weight:800;color:#fff;background:#ff4d5e;box-shadow:0 8px 26px rgba(0,0,0,.35)}
+#start p{max-width:300px;opacity:.9;line-height:1.45}
+#err{color:#ffd0d0;margin-top:14px;max-width:300px;font-size:14px}
+</style></head><body>
+<div id="app">
+ <h1>Super Looper</h1>
+ <p id="msg">Tocá el botón y cantá, golpeá o tocá lo que quieras.</p>
+ <div id="stage"><canvas id="cv"></canvas><button id="big" data-st="0"><span id="bigt">GRABAR</span><small id="bigs"></small></button></div>
+ <div id="layers"></div>
+ <div id="bar"><button id="undo" disabled>↶ Deshacer</button><button id="wipe" disabled>⟲ De cero</button><button id="save" disabled>↓ Guardar</button><button id="gear">⚙</button></div>
+</div>
+<div id="sheet">
+ <h2>Ajustes</h2>
+ <div class="card"><b>Atraso del celu: <span id="rtv">110</span> ms</b>
+  Es lo que tarda el sonido en ir del parlante al micrófono. Si las capas nuevas caen corridas, ajustalo; con "Calibrar" lo mide solo.
+  <input id="rt" type="range" min="0" max="400" step="1" value="110">
+  <button id="cal">Calibrar (sin auriculares, en silencio)</button>
+  <div id="calr" style="margin-top:8px;opacity:.9"></div></div>
+ <div class="card"><b>Escucharme mientras grabo</b>
+  Solo con auriculares, si no pega el acople (el chillido).
+  <br><label><input type="checkbox" id="mon"> Activado</label></div>
+ <div class="card" id="exp" style="display:none"><b>Última descarga</b><a id="dl" style="color:#ffd9a0">Descargar WAV</a></div>
+ <button id="closeS" style="border:0;border-radius:14px;padding:14px;background:#fff;color:#1b1245;font-weight:800;font-size:16px">Listo</button>
+</div>
+<div id="start"><div style="font-size:54px">🎙️</div><h1 style="font-size:30px">Super Looper</h1>
+ <p>Grabás lo que quieras, lo repite en bucle y vas sumando capas. Usá auriculares para que el micrófono no escuche el parlante.</p>
+ <button id="go">Empezar</button><div id="err"></div></div>
+<script>
+const $=id=>document.getElementById(id);
+const COL=['#FF6B6B','#FFD166','#06D6A0','#4CC9F0','#C77DFF','#FF9E5E','#7BF1A8','#F72585'];
+let ctx,node,sr=48000,rt=110,S={st:0,L:0,mutes:[]},tk={ph:0,t:0,L:0,wr:0},lv=0,peaks=[],wl=null;
+const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+function post(o,tr){node&&node.port.postMessage(o,tr||[])}
+async function init(){
+  ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+  await ctx.audioWorklet.addModule('worklet.js?v=1');
+  const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
+  const src=ctx.createMediaStreamSource(stream);
+  node=new AudioWorkletNode(ctx,'looper',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:1,channelCountMode:'explicit'});
+  src.connect(node);node.connect(ctx.destination);
+  sr=ctx.sampleRate;
+  node.port.onmessage=e=>onMsg(e.data);
+  rt=+lsGet('rt',110);$('rt').value=rt;$('rtv').textContent=rt;post({cmd:'rt',v:rt/1000*sr});
+  const m=lsGet('mon','0')==='1';$('mon').checked=m;post({cmd:'mon',v:m});
+  await ctx.resume();
+  try{wl=await navigator.wakeLock.request('screen')}catch(e){}
+  window.__ctx=ctx;
+}
+function onMsg(d){
+  if(d.ev==='ready'||d.ev==='need'){
+    if(d.ev==='ready'||d.what==='base')post({cmd:'base',buf:new Float32Array(Math.floor(sr*30))});
+    if(d.what==='spare')post({cmd:'spare',buf:new Float32Array(d.n)});
+  }else if(d.ev==='state'){
+    const old=S.st;S=d;if(S.st===0)peaks=[];ui();
+  }else if(d.ev==='tick'){tk=d;tk.t=performance.now();lv=Math.max(d.lv,lv*0.8);}
+  else if(d.ev==='peaks'){peaks[d.i]=d.p;}
+  else if(d.ev==='export'){saveWav(d.data,d.sr);}
+  else if(d.ev==='calib'){
+    if(d.ms==null){$('calr').textContent='No pude medir. Probá en silencio, sin auriculares, con volumen alto.';}
+    else{rt=Math.round(d.ms);$('rt').value=rt;$('rtv').textContent=rt;lsSet('rt',rt);post({cmd:'rt',v:rt/1000*sr});$('calr').textContent='Listo: '+rt+' ms.';}
+    $('cal').disabled=false;
+  }
+}
+const MSG=['Tocá el botón y cantá, golpeá o tocá lo que quieras.','Grabando… tocá de nuevo para cerrar el loop.','Sonando. Sumá otra capa cuando quieras.','Grabando capa… tocá cuando termines.','Calibrando… silencio, no toques nada.'];
+function ui(){
+  const st=S.st,b=$('big');b.dataset.st=st;
+  $('bigt').textContent=['GRABAR','CERRAR LOOP','+ CAPA','LISTO','…'][st];
+  $('bigs').textContent=st===3?'grabando capa':st===2?'sonando':'';
+  $('msg').textContent=MSG[st];
+  $('undo').disabled=st===0||st===4;$('wipe').disabled=st===0||st===4;$('save').disabled=!(st===2||st===3);
+  const L=$('layers');L.innerHTML='';
+  S.mutes.forEach((m,i)=>{const x=document.createElement('button');x.className='ly'+(m?' m':'');x.style.background=COL[i%COL.length];x.textContent=i+1;x.onclick=()=>post({cmd:'mute',i});L.appendChild(x);});
+}
+function tap(){
+  if(!ctx)return;if(ctx.state!=='running')ctx.resume();
+  if(S.st===4)return;
+  post({cmd:'tap'});if(navigator.vibrate)navigator.vibrate(18);
+}
+$('big').addEventListener('pointerdown',e=>{e.preventDefault();tap();});
+$('undo').onclick=()=>post({cmd:'undo'});
+$('wipe').onclick=()=>post({cmd:'clear'});
+$('save').onclick=()=>post({cmd:'export'});
+$('gear').onclick=()=>$('sheet').classList.add('on');
+$('closeS').onclick=()=>$('sheet').classList.remove('on');
+$('rt').oninput=e=>{rt=+e.target.value;$('rtv').textContent=rt;lsSet('rt',rt);post({cmd:'rt',v:rt/1000*sr});};
+$('mon').onchange=e=>{lsSet('mon',e.target.checked?'1':'0');post({cmd:'mon',v:e.target.checked});};
+$('cal').onclick=()=>{if(S.st===1||S.st===3){$('calr').textContent='Primero cerrá lo que estés grabando.';return;}$('calr').textContent='Midiendo… (5 clics)';$('cal').disabled=true;$('sheet').classList.remove('on');post({cmd:'calib'});setTimeout(()=>$('sheet').classList.add('on'),5200);};
+function saveWav(f,rate){
+  const n=f.length,buf=new ArrayBuffer(44+n*2),v=new DataView(buf);
+  const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){const s=Math.max(-1,Math.min(1,f[i]));v.setInt16(44+i*2,s<0?s*32768:s*32767,true);}
+  const blob=new Blob([buf],{type:'audio/wav'}),name='loop-'+Date.now()+'.wav';
+  const file=new File([blob],name,{type:'audio/wav'});
+  window.__wav={n,rate,bytes:buf.byteLength};
+  if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:'Mi loop'}).catch(()=>{});}
+  const url=URL.createObjectURL(blob);$('dl').href=url;$('dl').download=name;$('exp').style.display='block';
+  if(!(navigator.canShare&&navigator.canShare({files:[file]}))){const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();}
+}
+// ---- dibujo
+const cv=$('cv'),g=cv.getContext('2d');let W=0;
+function fit(){const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);const s=Math.round(Math.min(r.width,r.height)*d);if(s!==W||cv.width!==s){W=s;cv.width=s;cv.height=s;}}
+function draw(now){
+  requestAnimationFrame(draw);fit();const c=W/2;g.clearRect(0,0,W,W);
+  const st=S.st,L=tk.L||S.L;
+  let ph=0;if(L&&st>=2){ph=(tk.ph+(now-tk.t)*sr/1000)%L;if(ph<0)ph=0;}
+  const a0=-Math.PI/2;
+  // anillo base
+  g.lineWidth=W*0.006;g.strokeStyle='rgba(255,255,255,.18)';g.beginPath();g.arc(c,c,c*0.97,0,7);g.stroke();
+  // nivel de entrada
+  if(st===1||st===3||lv>0.02){g.strokeStyle='rgba(255,255,255,'+Math.min(.7,lv*1.2)+')';g.lineWidth=W*0.012*(1+lv*3);g.beginPath();g.arc(c,c,c*0.985,0,7);g.stroke();}
+  // grabando base: arco que crece cada 8 s
+  if(st===1){const sec=tk.wr/sr;g.strokeStyle='#ffd166';g.lineWidth=W*0.014;g.beginPath();g.arc(c,c,c*0.97,a0,a0+(sec%8)/8*Math.PI*2);g.stroke();
+    $('bigs').textContent=sec.toFixed(1)+' s';}
+  // capas
+  const nl=S.mutes.length;
+  for(let i=0;i<nl;i++){
+    const r=c*(0.94-Math.min(i,8)*0.032),p=peaks[i];
+    g.strokeStyle=COL[i%COL.length];g.globalAlpha=S.mutes[i]?.25:1;g.lineCap='round';
+    if(p){for(let j=0;j<p.length;j++){const an=a0+j/p.length*Math.PI*2,h=(0.004+Math.min(1,p[j]*1.5)*0.022)*W;
+      g.lineWidth=W*0.0095;g.beginPath();g.moveTo(c+Math.cos(an)*(r-h),c+Math.sin(an)*(r-h));g.lineTo(c+Math.cos(an)*(r+h),c+Math.sin(an)*(r+h));g.stroke();}}
+    else if(st===3&&i===nl-1){g.lineWidth=W*0.012;g.beginPath();g.arc(c,c,r,0,7);g.stroke();}
+    g.globalAlpha=1;
+  }
+  // cabezal
+  if(L&&st>=2){const an=a0+ph/L*Math.PI*2;g.strokeStyle='rgba(255,255,255,.95)';g.lineWidth=W*0.007;g.beginPath();g.moveTo(c+Math.cos(an)*c*0.66,c+Math.sin(an)*c*0.66);g.lineTo(c+Math.cos(an)*c*0.99,c+Math.sin(an)*c*0.99);g.stroke();
+    g.fillStyle='#fff';g.beginPath();g.arc(c+Math.cos(an)*c*0.99,c+Math.sin(an)*c*0.99,W*0.014,0,7);g.fill();}
+}
+requestAnimationFrame(draw);
+$('go').onclick=async()=>{
+  $('go').disabled=true;$('err').textContent='';
+  try{await init();$('start').style.display='none';
+    if(lsGet('rt',null)===null){$('msg').textContent='Tip: en ⚙ podés "Calibrar" para que las capas caigan justo.';setTimeout(()=>{if(S.st===0)$('msg').textContent=MSG[0]},6000);}
+  }catch(e){$('go').disabled=false;$('err').textContent='No pude abrir el micrófono ('+(e.name||e.message)+'). Permitilo en el candadito de la barra de direcciones y volvé a tocar Empezar.';}
+};
+document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&wl===null&&ctx){try{wl=await navigator.wakeLock.request('screen')}catch(e){}}if(ctx&&ctx.state!=='running')ctx.resume();});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+ui();
+</script></body></html>
