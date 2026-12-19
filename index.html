@@ -55,6 +55,9 @@ input[type=range]{width:100%}
  <div class="card"><b>Escucharme mientras grabo</b>
   Solo con auriculares, si no pega el acople (el chillido).
   <br><label><input type="checkbox" id="mon"> Activado</label></div>
+ <div class="card"><b>Sin auriculares</b>
+  Cancela el eco del parlante para que no se grabe lo que suena. La voz puede sonar algo más "procesada". Se recarga la página. Para calibrar, dejalo apagado.
+  <br><label><input type="checkbox" id="aec"> Activado</label></div>
  <div class="card" id="exp" style="display:none"><b>Última descarga</b><a id="dl" style="color:#ffd9a0">Descargar WAV</a></div>
  <button id="closeS" style="border:0;border-radius:14px;padding:14px;background:#fff;color:#1b1245;font-weight:800;font-size:16px">Listo</button>
 </div>
@@ -71,7 +74,7 @@ function post(o,tr){node&&node.port.postMessage(o,tr||[])}
 async function init(){
   ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
   await ctx.audioWorklet.addModule('worklet.js?v=1');
-  const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
+  const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:lsGet('aec','0')==='1',noiseSuppression:false,autoGainControl:false,channelCount:1}});
   const src=ctx.createMediaStreamSource(stream);
   node=new AudioWorkletNode(ctx,'looper',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:1,channelCountMode:'explicit'});
   src.connect(node);node.connect(ctx.destination);
@@ -120,6 +123,7 @@ $('save').onclick=()=>post({cmd:'export'});
 $('gear').onclick=()=>$('sheet').classList.add('on');
 $('closeS').onclick=()=>$('sheet').classList.remove('on');
 $('rt').oninput=e=>{rt=+e.target.value;$('rtv').textContent=rt;lsSet('rt',rt);post({cmd:'rt',v:rt/1000*sr});};
+$('aec').checked=lsGet('aec','0')==='1';$('aec').onchange=e=>{lsSet('aec',e.target.checked?'1':'0');location.reload();};
 $('mon').onchange=e=>{lsSet('mon',e.target.checked?'1':'0');post({cmd:'mon',v:e.target.checked});};
 $('cal').onclick=()=>{if(S.st===1||S.st===3){$('calr').textContent='Primero cerrá lo que estés grabando.';return;}$('calr').textContent='Midiendo… (5 clics)';$('cal').disabled=true;$('sheet').classList.remove('on');post({cmd:'calib'});setTimeout(()=>$('sheet').classList.add('on'),5200);};
 function saveWav(f,rate){
