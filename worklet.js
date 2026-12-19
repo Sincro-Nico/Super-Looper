@@ -7,7 +7,7 @@ class Looper extends AudioWorkletProcessor{
     this.base=null;this.wr=0;this.L=0;this.ph=0;
     this.layers=[];this.cur=null;this.spares=[];
     this.rt=Math.round(sampleRate*0.11);
-    this.mon=0;this.blk=0;this.pk=0;this.cal=null;this.prevSt=0;this.act=[];
+    this.mon=0;this.clk=0;this.lq=-1;this.cn=1e9;this.ca=0;this.cf=1000;this.blk=0;this.pk=0;this.cal=null;this.prevSt=0;this.act=[];
     this.port.onmessage=e=>this.msg(e.data);
     this.port.postMessage({ev:'ready'});
   }
@@ -24,7 +24,7 @@ class Looper extends AudioWorkletProcessor{
   finish(){
     const L=this.wr;
     if(L<Math.floor(sampleRate*0.25)){this.wr=0;this.st=0;this.state();return;}
-    this.L=L;this.layers=[{buf:this.base.subarray(0,L),mute:false}];this.base=null;this.ph=0;this.st=2;
+    this.L=L;this.layers=[{buf:this.base.subarray(0,L),mute:false}];this.base=null;this.ph=0;this.lq=-1;this.st=2;
     this.peaks(0);this.state();this.need();
   }
   tap(){
@@ -63,6 +63,7 @@ class Looper extends AudioWorkletProcessor{
       case 'mute':{const l=this.layers[d.i];if(l){l.mute=!l.mute;this.state();}break;}
       case 'rt':this.rt=Math.max(0,Math.round(d.v));break;
       case 'mon':this.mon=d.v?1:0;break;
+      case 'click':this.clk=d.v?1:0;this.lq=-1;break;
       case 'export':if(this.L)this.exportMix();break;
       case 'calib':if(this.st===0||this.st===2){this.prevSt=this.st;this.st=4;this.cal={c:0,k:0,d:[],noise:0,thr:0,found:false};this.state();}break;
     }
@@ -112,7 +113,13 @@ class Looper extends AudioWorkletProcessor{
         let m=mon*x;
         for(let k=0;k<na;k++)m+=act[k][ph];
         if(cur){let idx=(ph-rt)%L;if(idx<0)idx+=L;cur[idx]+=x;}
-        const y=sc(m);o0[i]=y;o1[i]=y;
+        let y=sc(m);
+        if(this.clk){
+          const q=((ph*4)/L)|0;
+          if(q!==this.lq){this.lq=q;this.cn=0;this.ca=q===0?1:0.5;this.cf=q===0?1600:1000;}
+          if(this.cn<480){y+=0.35*this.ca*Math.sin(6.2831853*this.cf*this.cn/sampleRate)*Math.exp(-this.cn/110);this.cn++;}
+        }
+        o0[i]=y;o1[i]=y;
         if(++ph>=L)ph=0;
       }
       this.ph=ph;

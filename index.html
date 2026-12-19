@@ -43,7 +43,7 @@ input[type=range]{width:100%}
  <p id="msg">Tocá el botón y cantá, golpeá o tocá lo que quieras.</p>
  <div id="stage"><canvas id="cv"></canvas><button id="big" data-st="0"><span id="bigt">GRABAR</span><small id="bigs"></small></button></div>
  <div id="layers"></div>
- <div id="bar"><button id="undo" disabled>↶ Deshacer</button><button id="wipe" disabled>⟲ De cero</button><button id="save" disabled>↓ Guardar</button><button id="gear">⚙</button></div>
+ <div id="bar"><button id="undo" disabled>↶ Deshacer</button><button id="wipe" disabled>⟲ De cero</button><button id="save" disabled>↓ Guardar</button><button id="beat" style="flex:.55">♩</button><button id="gear" style="flex:.55">⚙</button></div>
 </div>
 <div id="sheet">
  <h2>Ajustes</h2>
@@ -62,7 +62,7 @@ input[type=range]{width:100%}
  <button id="closeS" style="border:0;border-radius:14px;padding:14px;background:#fff;color:#1b1245;font-weight:800;font-size:16px">Listo</button>
 </div>
 <div id="start"><div style="font-size:54px">🎙️</div><h1 style="font-size:30px">Super Looper</h1>
- <p>Grabás lo que quieras, lo repite en bucle y vas sumando capas. Usá auriculares para que el micrófono no escuche el parlante.</p>
+ <p>Grabás lo que quieras, lo repite en bucle y vas sumando capas. El botón ♩ marca 4 tiempos por vuelta como guía. Usá auriculares para que el micrófono no escuche el parlante.</p>
  <button id="go">Empezar</button><div id="err"></div></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -73,14 +73,14 @@ const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 function post(o,tr){node&&node.port.postMessage(o,tr||[])}
 async function init(){
   ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
-  await ctx.audioWorklet.addModule('worklet.js?v=1');
+  await ctx.audioWorklet.addModule('worklet.js?v=2');
   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:lsGet('aec','0')==='1',noiseSuppression:false,autoGainControl:false,channelCount:1}});
   const src=ctx.createMediaStreamSource(stream);
   node=new AudioWorkletNode(ctx,'looper',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:1,channelCountMode:'explicit'});
   src.connect(node);node.connect(ctx.destination);
   sr=ctx.sampleRate;
   node.port.onmessage=e=>onMsg(e.data);
-  rt=+lsGet('rt',110);$('rt').value=rt;$('rtv').textContent=rt;post({cmd:'rt',v:rt/1000*sr});
+  beatUI();rt=+lsGet('rt',110);$('rt').value=rt;$('rtv').textContent=rt;post({cmd:'rt',v:rt/1000*sr});
   const m=lsGet('mon','0')==='1';$('mon').checked=m;post({cmd:'mon',v:m});
   await ctx.resume();
   try{wl=await navigator.wakeLock.request('screen')}catch(e){}
@@ -120,6 +120,8 @@ $('big').addEventListener('pointerdown',e=>{e.preventDefault();tap();});
 $('undo').onclick=()=>post({cmd:'undo'});
 $('wipe').onclick=()=>post({cmd:'clear'});
 $('save').onclick=()=>post({cmd:'export'});
+let beatOn=lsGet('beat','0')==='1';function beatUI(){$('beat').style.background=beatOn?'#fff':'';$('beat').style.color=beatOn?'#1b1245':'';post({cmd:'click',v:beatOn});}
+$('beat').onclick=()=>{beatOn=!beatOn;lsSet('beat',beatOn?'1':'0');beatUI();};
 $('gear').onclick=()=>$('sheet').classList.add('on');
 $('closeS').onclick=()=>$('sheet').classList.remove('on');
 $('rt').oninput=e=>{rt=+e.target.value;$('rtv').textContent=rt;lsSet('rt',rt);post({cmd:'rt',v:rt/1000*sr});};
